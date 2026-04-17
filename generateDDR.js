@@ -3,7 +3,6 @@
 // API with gpt-4o to generate a structured DDR JSON report matching UrbanRoof format.
 require('dotenv').config();
 const OpenAI = require('openai');
-const { extractPDFText } = require('./extractPDF');
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
@@ -173,24 +172,14 @@ Return ONLY valid JSON matching this EXACT schema. No markdown, no explanation:
 }`;
 
 /**
- * Extracts text from both PDFs, sends to OpenAI Chat Completions API,
+ * Sends extracted text to OpenAI Chat Completions API,
  * and returns a parsed DDR object.
- * @param {string} inspectionReportPath - Path to inspection report PDF
- * @param {string} thermalReportPath    - Path to thermal imaging report PDF
+ * @param {string} inspectionText - Extracted text from inspection report
+ * @param {string} thermalText    - Extracted text from thermal imaging report
  * @returns {Promise<Object>} Parsed DDR JSON object
  */
-async function generateDDR(inspectionReportPath, thermalReportPath) {
-  // Step 1: Extract text from both PDFs
-  console.log('  Extracting text from PDFs...');
-  const [inspectionText, thermalText] = await Promise.all([
-    extractPDFText(inspectionReportPath),
-    extractPDFText(thermalReportPath)
-  ]);
-
-  console.log(`  Inspection text: ${inspectionText.length} chars`);
-  console.log(`  Thermal text:    ${thermalText.length} chars`);
-
-  // Step 2: Send text to OpenAI Chat Completions API
+async function generateDDR(inspectionText, thermalText) {
+  // Step 1: Send text to OpenAI Chat Completions API
   const userMessage = `=== DOCUMENT 1: INSPECTION REPORT ===
 ${inspectionText}
 

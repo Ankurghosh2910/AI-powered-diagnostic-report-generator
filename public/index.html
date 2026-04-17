@@ -8,6 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Merriweather:wght@700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+  <script>pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';</script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -500,6 +502,19 @@
   setupDrop('inspectionZone', 'inspectionFile', 'inspectionFileName');
   setupDrop('thermalZone',    'thermalFile',    'thermalFileName');
 
+  // ── Client-side PDF Extraction ───────────────────────────────────
+  async function extractTextFromPDF(file) {
+    const arrayBuffer = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    let fullText = '';
+    for (let i = 1; i <= pdf.numPages; i++) {
+       const page = await pdf.getPage(i);
+       const textContent = await page.getTextContent();
+       fullText += textContent.items.map(o => o.str).join(' ') + '\\n';
+    }
+    return fullText;
+  }
+
   // ── Generate ─────────────────────────────────────────────────────
   async function generate() {
     const f1 = document.getElementById('inspectionFile').files[0];
@@ -508,9 +523,23 @@
     if (!f1 || !f2) { showError('Please select both PDF files.'); return; }
     document.getElementById('generateBtn').disabled = true;
     show('loadingSection'); hide('uploadSection'); hide('reportSection');
-    const fd = new FormData(); fd.append('inspection_report', f1); fd.append('thermal_report', f2);
+    
     try {
-      const res = await fetch('/generate', { method: 'POST', body: fd });
+      const inspectionText = await extractTextFromPDF(f1);
+      const thermalText = await extractTextFromPDF(f2);
+
+      const res = await fetch('/generate', { 
+        method: 'POST', 
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ inspectionText, thermalText }) 
+      });
+
+      if (!res.ok) {
+        let errorMsg = await res.text();
+        try { const parsed = JSON.parse(errorMsg); errorMsg = parsed.error || errorMsg; } catch(e) {}
+        throw new Error(errorMsg || res.statusText);
+      }
+
       const data = await res.json();
       if (!data.success) throw new Error(data.error);
       currentDDR = data.ddr;
