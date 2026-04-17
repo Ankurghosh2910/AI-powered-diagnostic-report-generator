@@ -5,10 +5,14 @@ const express  = require('express');
 const multer   = require('multer');
 const path     = require('path');
 const fs       = require('fs');
+const os       = require('os');
 const { generateDDR } = require('./generateDDR');
 
+const uploadDir = path.join(os.tmpdir(), 'uploads');
+const outputsDir = path.join(os.tmpdir(), 'outputs');
+
 // ── Auto-create required directories ──────────────────────────────────────────
-['uploads', 'outputs'].forEach(dir => {
+[uploadDir, outputsDir].forEach(dir => {
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 });
 
@@ -16,7 +20,7 @@ const app = express();
 
 // ── Multer config: disk storage, PDF-only, 50MB limit ────────────────────────
 const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, 'uploads/'),
+  destination: (req, file, cb) => cb(null, uploadDir),
   filename:    (req, file, cb) => cb(null, `${Date.now()}-${file.originalname}`)
 });
 
@@ -62,7 +66,7 @@ app.post(
 
       // Save an audit copy to outputs/
       const timestamp = Date.now();
-      const outFile   = path.join('outputs', `${timestamp}_ddr.json`);
+      const outFile   = path.join(outputsDir, `${timestamp}_ddr.json`);
       fs.writeFileSync(outFile, JSON.stringify(ddrData, null, 2));
       console.log(`[✓] DDR saved → ${outFile}`);
 
